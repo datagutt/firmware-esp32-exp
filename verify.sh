@@ -27,6 +27,7 @@ if command -v cppcheck >/dev/null 2>&1; then
         --force \
         --error-exitcode=1 \
         --inline-suppr \
+        --library=tools/cppcheck/esp-idf.cfg \
         -I main \
         -I main/network \
         -I main/system \
