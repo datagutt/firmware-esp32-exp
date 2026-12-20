@@ -118,8 +118,10 @@ CONFIG_LOG_COLORS=n
 CONFIG_LOG_TIMESTAMP_SOURCE_SYSTEM_FULL=y
 CONFIG_LOG_VERSION_2=y
 
-# Max number of IP addresses returned per DNS query.
-CONFIG_LWIP_DNS_MAX_HOST_IP=4
+# Keep at 1: lwIP SNTP passes a single ip_addr_t to dns_gethostbyname(), and
+# with more than one address per host a DNS cache hit overflows the tcpip
+# task stack (reboot about 38 or 81 s after boot, tronbyt/firmware-esp32#184).
+CONFIG_LWIP_DNS_MAX_HOST_IP=1
 
 # Enable NTP server acquisition via DHCP Option 42
 CONFIG_LWIP_DHCP_GET_NTP_SRV=y
