@@ -1,0 +1,21 @@
+main/system/ntp.cpp
+  s_bfce3bbbf587da::t_e624c474d55a91 38-45,62,75-79,82-84,86-88,292-293,295-296,298,431,438-441,446
+main/system/ntp.h
+  s_bfce3bbbf587da::t_500ad24580c978 12,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "76e62ce644226f87ed19697b4010231c671e9742",
+  "prompts": {},
+  "sessions": {
+    "s_bfce3bbbf587da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_bfce3bbbf587da",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
