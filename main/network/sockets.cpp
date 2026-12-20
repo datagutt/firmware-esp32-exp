@@ -34,6 +34,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <esp_attr.h>
 #include <esp_crt_bundle.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
@@ -80,13 +81,16 @@ constexpr int64_t GOT_IP_CONNECT_DELAY_US = 1500 * 1000;  // 1.5 seconds
 // re-scans and re-associates (its own backoff and multi-network RSSI failover
 // then take over). Once this many WiFi resets have not helped, each further
 // round of failures probes the local network instead: the device restarts
-// only if the network itself looks dead. A reachable network with an
-// unreachable server is a server problem that a restart cannot fix, so the
-// device keeps backing off indefinitely. Any proof that the server is
-// reachable (a live session, or an HTTP or TLS answer to the handshake such as
-// a 401 or a certificate mismatch) resets the counters.
+// only if the network itself looks dead, and at most MAX_NETWORK_RESTARTS
+// times in a row. A reachable network with an unreachable server is a server
+// problem that a restart cannot fix, so the device keeps backing off
+// indefinitely. Any proof that the server is reachable (a live session, or an
+// HTTP or TLS answer to the handshake such as a 401 or a certificate mismatch)
+// resets the counters.
 constexpr int MAX_SOCK_FAILURES_BEFORE_WIFI_RESET = 5;
 constexpr int MAX_WIFI_RESETS = 3;
+// Counted across reboots until the server answers again.
+constexpr uint32_t MAX_NETWORK_RESTARTS = 3;
 
 // Gateway probe: a few ICMP echoes with a short timeout. The session runs in
 // its own short-lived "ping" task (ESP_TASK_PING_STACK, internal RAM), so the
@@ -153,6 +157,12 @@ esp_timer_handle_t reconnect_timer = nullptr;
 int retry_attempt = 0;
 int sock_failure_count = 0;
 int wifi_disconnect_count = 0;
+
+// RTC_NOINIT survives esp_restart() but holds garbage after power on, so the
+// magic word marks a count this firmware wrote.
+constexpr uint32_t NETWORK_RESTART_MAGIC = 0x6e657472;  // "netr"
+RTC_NOINIT_ATTR uint32_t network_restart_magic;
+RTC_NOINIT_ATTR uint32_t network_restart_count;
 
 // Owned by the WS task: opcode of the message being received, so that
 // continuation frames (opcode 0) reach the handler of the frame that started
@@ -443,6 +453,27 @@ void schedule_retry() {
   schedule_connect(static_cast<int64_t>(delay_ms) * 1000);
 }
 
+// Only our own escalation restarts chain into one count; any other kind of
+// reset (power on, brownout, watchdog) starts over.
+void network_restart_budget_init() {
+  if (esp_reset_reason() != ESP_RST_SW ||
+      network_restart_magic != NETWORK_RESTART_MAGIC) {
+    network_restart_magic = NETWORK_RESTART_MAGIC;
+    network_restart_count = 0;
+  }
+  if (network_restart_count > 0) {
+    ESP_LOGW(TAG, "Booted after %lu/%lu network restarts",
+             (unsigned long)network_restart_count,
+             (unsigned long)MAX_NETWORK_RESTARTS);
+  }
+}
+
+void reset_failure_counters() {
+  sock_failure_count = 0;
+  wifi_disconnect_count = 0;
+  network_restart_count = 0;
+}
+
 void on_gateway_probe_end(esp_ping_handle_t, void* args) {
   xSemaphoreGive(static_cast<SemaphoreHandle_t>(args));
 }
@@ -455,7 +486,7 @@ void on_gateway_probe_end(esp_ping_handle_t, void* args) {
 // IP-literal server URLs), and "has an IP" stays true on a wedged stack.
 // Losing the IP entirely is handled by the wifi module, not here. Known
 // trade-off: a gateway that drops ICMP reads as dead, so such a network
-// reboots the device once per escalation round while the server is down;
+// reboots the device while the server is down, up to MAX_NETWORK_RESTARTS;
 // home routers answer echo from the LAN.
 bool local_network_alive() {
   esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
@@ -513,8 +544,7 @@ void handle_attempt_failed() {
   retry_attempt++;
 
   if (ctx.server_answered.load()) {
-    sock_failure_count = 0;
-    wifi_disconnect_count = 0;
+    reset_failure_counters();
     schedule_retry();
     return;
   }
@@ -541,12 +571,21 @@ void handle_attempt_failed() {
   }
 
   if (!local_network_alive()) {
-    ESP_LOGE(TAG, "Local network unresponsive after %d WiFi resets, restarting",
-             wifi_disconnect_count);
-    esp_restart();
+    if (network_restart_count < MAX_NETWORK_RESTARTS) {
+      network_restart_count++;
+      ESP_LOGE(TAG,
+               "Local network unresponsive after %d WiFi resets, restarting "
+               "(%lu/%lu)",
+               wifi_disconnect_count, (unsigned long)network_restart_count,
+               (unsigned long)MAX_NETWORK_RESTARTS);
+      esp_restart();
+    }
+    ESP_LOGW(TAG,
+             "Local network unresponsive, restart budget spent, backing off");
+  } else {
+    ESP_LOGW(TAG,
+             "Local network is up but the server is unreachable, backing off");
   }
-  ESP_LOGW(TAG,
-           "Local network is up but the server is unreachable, backing off");
   schedule_retry();
 }
 
@@ -566,8 +605,7 @@ void handle_connect() {
 void handle_session_up() {
   if (reconnect_timer) esp_timer_stop(reconnect_timer);
   retry_attempt = 0;
-  sock_failure_count = 0;
-  wifi_disconnect_count = 0;
+  reset_failure_counters();
   outbox_flush();
 }
 
@@ -680,6 +718,7 @@ void lifecycle_start_timer_callback(void*) {
 // ---------------------------------------------------------------------------
 
 void sockets_init(const char* url) {
+  network_restart_budget_init();
   client_mutex = xSemaphoreCreateMutex();
   if (!client_mutex) {
     ESP_LOGE(TAG, "Failed to create client mutex");
