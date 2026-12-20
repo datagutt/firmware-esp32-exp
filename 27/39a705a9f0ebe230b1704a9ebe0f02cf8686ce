@@ -1,0 +1,19 @@
+sdkconfig.defaults
+  s_ae1f37fd61e129::t_b79d6a57253cdb 121-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2739a705a9f0ebe230b1704a9ebe0f02cf8686ce",
+  "prompts": {},
+  "sessions": {
+    "s_ae1f37fd61e129": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_ae1f37fd61e129",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
