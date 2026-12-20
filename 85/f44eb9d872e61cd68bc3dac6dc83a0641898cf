@@ -1,0 +1,19 @@
+main/network/handlers.cpp
+  s_416c14a80efa99::t_789b8247fe0185 64-72,546-586,608,670-676,678-685,687-688,690,692-695,697,699-701,703,705-706,709-713,717-718,720-721,723-727,729-742,744-747
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85f44eb9d872e61cd68bc3dac6dc83a0641898cf",
+  "prompts": {},
+  "sessions": {
+    "s_416c14a80efa99": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_416c14a80efa99",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
