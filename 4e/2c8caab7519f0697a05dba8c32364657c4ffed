@@ -1,0 +1,19 @@
+main/network/sockets.cpp
+  s_1f60c068592a72::t_e94f0e08c560b0 37,84-89,92-93,161-166,456-476,489,547,574-587,608,721
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e2c8caab7519f0697a05dba8c32364657c4ffed",
+  "prompts": {},
+  "sessions": {
+    "s_1f60c068592a72": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_1f60c068592a72",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
