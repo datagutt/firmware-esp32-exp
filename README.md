@@ -171,7 +171,7 @@ The device connects to the server via WebSocket. Messages are handled as follows
 | `touch_beep` | bool | Beep when the touch button is tapped or held, Tidbyt Gen2 only (persisted to NVS) |
 | `hostname` | string | Device hostname (persisted to NVS) |
 | `syslog_addr` | string | Syslog server `host:port` (persisted to NVS) |
-| `sntp_server` | string | Custom NTP server (persisted to NVS) |
+| `sntp_server` | string | Custom NTP server, an empty string restores `pool.ntp.org` (persisted to NVS) |
 | `image_url` | string | Remote image URL (persisted to NVS) |
 | `reboot` | bool | Reboot the device |
 

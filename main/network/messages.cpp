@@ -9,6 +9,7 @@
 #include "board_caps.h"
 #include "display.h"
 #include "handlers.h"
+#include "ntp.h"
 #include "nvs_settings.h"
 #include "sockets.h"
 #include "version.h"
@@ -56,7 +57,9 @@ esp_err_t msg_send_client_info_now() {
   cJSON_AddStringToObject(ci, "ssid", active_ssid);
   cJSON_AddStringToObject(ci, "hostname", cfg.hostname);
   cJSON_AddStringToObject(ci, "syslog_addr", cfg.syslog_addr);
-  cJSON_AddStringToObject(ci, "sntp_server", cfg.sntp_server);
+  char ntp_server[NTP_SERVER_MAX_LEN];
+  ntp_get_server(ntp_server, sizeof(ntp_server));
+  cJSON_AddStringToObject(ci, "sntp_server", ntp_server);
   cJSON_AddStringToObject(ci, "image_url", cfg.image_url);
   if (cfg.api_key[0] != '\0') {
     cJSON_AddBoolToObject(ci, "has_api_key", true);

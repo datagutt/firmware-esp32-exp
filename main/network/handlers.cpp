@@ -17,6 +17,7 @@
 #include "diag_event_ring.h"
 #include "event_bus.h"
 #include "messages.h"
+#include "ntp.h"
 #include "nvs_settings.h"
 #include "ota.h"
 #include "psram_alloc.h"
@@ -224,7 +225,7 @@ void process_text_message(const char* json_str) {
           &has_syslog_addr, validation_err, sizeof(validation_err))))
     return;
   if (!validate_or_abort(api_validate_optional_string(
-          root, "sntp_server", 0, MAX_SNTP_SERVER_LEN, &sntp_server_value,
+          root, "sntp_server", 0, NTP_SERVER_MAX_LEN - 1, &sntp_server_value,
           &has_sntp_server, validation_err, sizeof(validation_err))))
     return;
   if (!validate_or_abort(api_validate_optional_string(
@@ -388,10 +389,11 @@ void process_text_message(const char* json_str) {
     settings_changed = true;
   }
 
+  // The NTP module owns and persists the server; system_config_t.sntp_server
+  // only survives for the config blob layout and downgrades.
   if (has_sntp_server) {
-    snprintf(cfg.sntp_server, sizeof(cfg.sntp_server), "%s", sntp_server_value);
+    ntp_set_server(sntp_server_value);
     ESP_LOGI(TAG, "Updated sntp_server to %s", sntp_server_value);
-    settings_changed = true;
   }
 
   if (has_image_url) {

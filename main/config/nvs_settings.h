@@ -23,6 +23,8 @@ extern "C" {
 typedef struct {
   char hostname[MAX_HOSTNAME_LEN + 1];
   char syslog_addr[MAX_SYSLOG_ADDR_LEN + 1];
+  // Unused: ntp.cpp owns the SNTP server. Kept so the stored blob keeps its
+  // size and older firmware still finds its legacy key.
   char sntp_server[MAX_SNTP_SERVER_LEN + 1];
   char image_url[MAX_URL_LEN + 1];
   char api_key[MAX_API_KEY_LEN + 1];
