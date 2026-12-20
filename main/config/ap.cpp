@@ -580,7 +580,11 @@ esp_err_t save_handler(httpd_req_t* req) {
     }
 #endif
     snprintf(cfg.api_key, sizeof(cfg.api_key), "%s", api_key);
+#if BOARD_HAS_SWAP_COLORS
+    // An unchecked box is absent from the form, so only a board that shows
+    // the box may read its absence as "off".
     cfg.swap_colors = swap_colors;
+#endif
     cfg.disable_touch = disable_touch;
     cfg.touch_beep = touch_beep;
     config_set(&cfg);

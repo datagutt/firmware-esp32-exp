@@ -22,15 +22,14 @@
 #endif
 
 // Boards that expose the G/B channel swap as a user-settable portal option.
+// The portal only saves swap_colors where it shows the checkbox, so boards
+// without it keep their compiled-in CONFIG_SWAP_COLORS default.
 //
-// NOTE: display.cpp also honors swap_colors on MATRIXPORTAL_S3_WIDE and
-// WAVESHARE_S3, but those boards do not surface the portal checkbox today, so
-// they are intentionally excluded here to preserve existing behavior. Whether
-// the checkbox should be offered on those panels is an open hardware question
-// (does the waveshare panel actually have the quirk?) tracked in design doc
-// 013, and is deliberately NOT changed by this capability shim.
+// NOTE: display.cpp also honors swap_colors on WAVESHARE_S3, which does not
+// surface the checkbox: whether that panel actually has the quirk is an open
+// hardware question tracked in design doc 013.
 #if CONFIG_BOARD_TIDBYT_GEN1 || CONFIG_BOARD_MATRIXPORTAL_S3 || \
-    CONFIG_BOARD_TRONBYT_S3
+    CONFIG_BOARD_MATRIXPORTAL_S3_WIDE || CONFIG_BOARD_TRONBYT_S3
 #define BOARD_HAS_SWAP_COLORS 1
 #else
 #define BOARD_HAS_SWAP_COLORS 0
