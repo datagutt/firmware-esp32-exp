@@ -1,0 +1,21 @@
+main/board_caps.h
+  s_5c7ebdf5cb426f::t_f5dabf297bdd21 25-26,28-30,32
+main/config/ap.cpp
+  s_5c7ebdf5cb426f::t_5b4a204660cb9e 583-585,587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8011365a5c5c4ce95508fb777f7f4a12cbc6aff4",
+  "prompts": {},
+  "sessions": {
+    "s_5c7ebdf5cb426f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23cf5336-d57e-4618-84e8-02e2133ba580",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
