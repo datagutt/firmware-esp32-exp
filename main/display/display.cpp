@@ -159,6 +159,25 @@ static bool clock_speed_from_mhz(int mhz, Hub75ClockSpeed *out) {
   }
 }
 
+// The board's clock from the hub75 component's Kconfig choice.
+#if defined(CONFIG_HUB75_CLK_32MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_32M;
+#elif defined(CONFIG_HUB75_CLK_27MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_27M;
+#elif defined(CONFIG_HUB75_CLK_23MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_23M;
+#elif defined(CONFIG_HUB75_CLK_18MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_18M;
+#elif defined(CONFIG_HUB75_CLK_16MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_16M;
+#elif defined(CONFIG_HUB75_CLK_10MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_10M;
+#elif defined(CONFIG_HUB75_CLK_8MHZ)
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_8M;
+#else
+static constexpr Hub75ClockSpeed kDefaultClockSpeed = Hub75ClockSpeed::HZ_20M;
+#endif
+
 static uint8_t clock_speed_to_mhz(Hub75ClockSpeed speed) {
   return (uint8_t)((uint32_t)speed / 1000000);
 }
@@ -534,18 +553,7 @@ int display_initialize(void) {
   // help. Default 3 preserves historical behavior, boards can override.
   mxconfig.gpio_drive_strength = CONFIG_HUB75_GPIO_DRIVE_STRENGTH;
 
-  // Clock Speed
-#if defined(CONFIG_HUB75_CLK_32MHZ)
-  mxconfig.output_clock_speed = Hub75ClockSpeed::HZ_32M;
-#elif defined(CONFIG_HUB75_CLK_20MHZ)
-  mxconfig.output_clock_speed = Hub75ClockSpeed::HZ_20M;
-#elif defined(CONFIG_HUB75_CLK_16MHZ)
-  mxconfig.output_clock_speed = Hub75ClockSpeed::HZ_16M;
-#elif defined(CONFIG_HUB75_CLK_10MHZ)
-  mxconfig.output_clock_speed = Hub75ClockSpeed::HZ_10M;
-#elif defined(CONFIG_HUB75_CLK_8MHZ)
-  mxconfig.output_clock_speed = Hub75ClockSpeed::HZ_8M;
-#endif
+  mxconfig.output_clock_speed = kDefaultClockSpeed;
 
   mxconfig.min_refresh_rate = CONFIG_HUB75_MIN_REFRESH_RATE;
   mxconfig.latch_blanking = CONFIG_HUB75_LATCH_BLANKING;
@@ -763,6 +771,10 @@ bool display_set_bit_depth(uint8_t depth) {
 
 uint8_t display_get_clock_mhz(void) {
   return clock_speed_to_mhz(_mxconfig.output_clock_speed);
+}
+
+uint8_t display_get_default_clock_mhz(void) {
+  return clock_speed_to_mhz(kDefaultClockSpeed);
 }
 
 bool display_set_clock_mhz(uint8_t mhz) {

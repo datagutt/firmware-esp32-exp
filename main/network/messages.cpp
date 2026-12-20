@@ -7,6 +7,7 @@
 #include <freertos/FreeRTOS.h>
 
 #include "board_caps.h"
+#include "display.h"
 #include "handlers.h"
 #include "nvs_settings.h"
 #include "sockets.h"
@@ -61,6 +62,9 @@ esp_err_t msg_send_client_info_now() {
     cJSON_AddBoolToObject(ci, "has_api_key", true);
   }
   cJSON_AddBoolToObject(ci, "swap_colors", cfg.swap_colors);
+  cJSON_AddStringToObject(ci, "color_order",
+                          display_get_panel_bgr() ? "bgr" : "rgb");
+  cJSON_AddBoolToObject(ci, "clock_8mhz", display_get_clock_mhz() == 8);
   cJSON_AddNumberToObject(ci, "wifi_power_save", cfg.wifi_power_save);
   cJSON_AddBoolToObject(ci, "skip_display_version",
                         cfg.skip_display_version);

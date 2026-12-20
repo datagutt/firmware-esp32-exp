@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 
 #include <cJSON.h>
 #include <esp_heap_caps.h>
@@ -145,19 +146,22 @@ void process_text_message(const char* json_str) {
                                       "hostname",        "syslog_addr",
                                       "sntp_server",     "image_url",
                                       "api_key",         "quiet_hours",
+                                      "color_order",     "clock_8mhz",
                                       "reboot"};
 
-  char validation_err[128] = {0};
-  if (!api_validate_no_unknown_keys(root, kAllowedKeys,
-                                    sizeof(kAllowedKeys) /
-                                        sizeof(kAllowedKeys[0]),
-                                    validation_err,
-                                    sizeof(validation_err))) {
-    ESP_LOGW(TAG, "Validation failed: %s", validation_err);
-    diag_event_log("WARN", "json_validation_error", -1, validation_err);
+  if (!cJSON_IsObject(root)) {
+    ESP_LOGW(TAG, "WebSocket text payload is not a JSON object");
+    diag_event_log("WARN", "json_validation_error", -1,
+                   "payload is not a JSON object");
     cJSON_Delete(root);
     return;
   }
+  // The server adds keys (sound, volume, ...) ahead of firmware support.
+  // Rejecting the message would also drop the keys we do handle.
+  api_log_unknown_keys(root, kAllowedKeys,
+                       sizeof(kAllowedKeys) / sizeof(kAllowedKeys[0]), TAG);
+
+  char validation_err[128] = {0};
 
   int dwell_value = 0;
   bool has_dwell = false;
@@ -332,6 +336,36 @@ void process_text_message(const char* json_str) {
     cfg.touch_beep = val;
     ESP_LOGI(TAG, "Updated touch_beep to %d", val);
     settings_changed = true;
+  }
+
+  cJSON* color_order_item = cJSON_GetObjectItem(root, "color_order");
+  if (cJSON_IsString(color_order_item)) {
+    const char* order = color_order_item->valuestring;
+    if (strcasecmp(order, "rgb") == 0 || strcasecmp(order, "bgr") == 0) {
+      bool bgr = strcasecmp(order, "bgr") == 0;
+      if (bgr != display_get_panel_bgr() && display_set_panel_bgr(bgr)) {
+        ESP_LOGI(TAG, "Updated color_order to %s", bgr ? "bgr" : "rgb");
+      }
+    } else {
+      ESP_LOGW(TAG, "Unsupported color_order '%s' (rgb or bgr only)", order);
+    }
+  }
+
+  // The server's flag only knows "8 MHz or not". Turning it off restores the
+  // board default, but only from 8 MHz, so a server that repeats the flag
+  // never undoes a clock tuned from the console.
+  cJSON* clock_8mhz_item = cJSON_GetObjectItem(root, "clock_8mhz");
+  if (cJSON_IsBool(clock_8mhz_item)) {
+    uint8_t current = display_get_clock_mhz();
+    uint8_t wanted = current;
+    if (cJSON_IsTrue(clock_8mhz_item)) {
+      wanted = 8;
+    } else if (current == 8) {
+      wanted = display_get_default_clock_mhz();
+    }
+    if (wanted != current && display_set_clock_mhz(wanted)) {
+      ESP_LOGI(TAG, "Updated panel clock to %u MHz", wanted);
+    }
   }
 
   if (has_hostname) {

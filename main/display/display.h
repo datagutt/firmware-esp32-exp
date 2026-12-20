@@ -47,6 +47,7 @@ bool display_set_panel_bgr(bool bgr);
 uint8_t display_get_bit_depth(void);  // 0 = compile-time default
 bool display_set_bit_depth(uint8_t depth);
 uint8_t display_get_clock_mhz(void);
+uint8_t display_get_default_clock_mhz(void);  // the board's Kconfig clock
 bool display_set_clock_mhz(uint8_t mhz);
 
 #ifdef __cplusplus

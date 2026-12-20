@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <esp_log.h>
+
 namespace {
 
 bool is_allowed_key(const char* key, const char* const* allowed_keys,
@@ -51,6 +53,16 @@ bool api_validate_no_unknown_keys(const cJSON* root,
     }
   }
   return true;
+}
+
+void api_log_unknown_keys(const cJSON* root, const char* const* allowed_keys,
+                          size_t allowed_len, const char* log_tag) {
+  cJSON* item = nullptr;
+  cJSON_ArrayForEach(item, root) {
+    if (!is_allowed_key(item->string, allowed_keys, allowed_len)) {
+      ESP_LOGD(log_tag, "Ignoring unsupported field: %s", item->string);
+    }
+  }
 }
 
 bool api_validate_optional_int(const cJSON* root, const char* key, int min_val,
