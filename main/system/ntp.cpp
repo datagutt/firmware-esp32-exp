@@ -35,6 +35,14 @@ constexpr int TZ_FETCH_TASK_PRIORITY = 5;
 constexpr int TZ_FETCH_MAX_RETRIES = 2;
 constexpr int TZ_FETCH_RETRY_DELAY_MS = 3000;
 
+// Persisted in NVS as one blob, so the layout is part of the stored format.
+struct ntp_config_t {
+  bool auto_timezone;
+  bool fetch_tz_on_boot;
+  char timezone[NTP_TIMEZONE_MAX_LEN];
+  char ntp_server[NTP_SERVER_MAX_LEN];
+};
+
 bool s_initialized = false;
 std::atomic<bool> s_synced{false};
 std::atomic<bool> s_wifi_up{false};
@@ -51,7 +59,7 @@ ntp_config_t s_config = {
     .auto_timezone = true,
     .fetch_tz_on_boot = true,
     .timezone = "UTC",
-    .ntp_server = "pool.ntp.org",
+    .ntp_server = NTP_DEFAULT_SERVER,
 };
 
 // ── NVS persistence ────────────────────────────────────────────────
@@ -64,11 +72,20 @@ void load_config_from_nvs() {
     return;
   }
 
-  size_t sz = sizeof(ntp_config_t);
-  err = nvs_get_blob(h, "config", &s_config, &sz);
+  // Read into a scratch copy so a blob of another size, or one whose strings
+  // lack a terminator, leaves the defaults intact.
+  ntp_config_t loaded;
+  size_t sz = sizeof(loaded);
+  err = nvs_get_blob(h, "config", &loaded, &sz);
   if (err != ESP_OK) {
     ESP_LOGI(TAG, "Config not found in NVS, using defaults");
+  } else if (sz != sizeof(loaded)) {
+    ESP_LOGW(TAG, "Config blob has size %u, expected %u; using defaults",
+             static_cast<unsigned>(sz), static_cast<unsigned>(sizeof(loaded)));
   } else {
+    loaded.timezone[sizeof(loaded.timezone) - 1] = '\0';
+    loaded.ntp_server[sizeof(loaded.ntp_server) - 1] = '\0';
+    s_config = loaded;
     ESP_LOGI(TAG, "Loaded config: auto_tz=%d, fetch_on_boot=%d, tz=%s, ntp=%s",
              s_config.auto_timezone, s_config.fetch_tz_on_boot,
              s_config.timezone, s_config.ntp_server);
@@ -272,10 +289,13 @@ void maybe_fetch_timezone() {
 void time_sync_callback(struct timeval* tv) {
   s_synced = true;
 
+  // Runs on the lwIP task while other tasks format time, so the shared
+  // localtime() buffer is off limits.
   time_t now = tv->tv_sec;
-  struct tm* info = localtime(&now);
+  struct tm info;
+  localtime_r(&now, &info);
   char buf[32];
-  strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S %Z", info);
+  strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S %Z", &info);
   ESP_LOGI(TAG, "Time synchronized: %s", buf);
 
   // Let time-dependent subsystems (e.g. quiet hours) re-evaluate against a
@@ -354,28 +374,6 @@ void ntp_sync() {
   }
 }
 
-ntp_config_t ntp_get_config() {
-  raii::MutexGuard lock(s_mutex);
-  return s_config;
-}
-
-void ntp_set_config(const ntp_config_t* config) {
-  if (!config) return;
-
-  {
-    raii::MutexGuard lock(s_mutex);
-    if (memcmp(&s_config, config, sizeof(s_config)) == 0) return;
-    s_config = *config;
-    save_config_locked();
-    apply_timezone_locked();
-    if (esp_sntp_enabled()) {
-      start_sntp_locked();
-    }
-  }
-  s_tz_resolved.store(false);
-  maybe_fetch_timezone();
-}
-
 void ntp_set_auto_timezone(bool enabled) {
   {
     raii::MutexGuard lock(s_mutex);
@@ -430,19 +428,22 @@ void ntp_get_timezone(char* out, size_t len) {
 
 void ntp_set_server(const char* server) {
   if (!server) return;
+  if (server[0] == '\0') server = NTP_DEFAULT_SERVER;
 
   raii::MutexGuard lock(s_mutex);
   if (strncmp(s_config.ntp_server, server, sizeof(s_config.ntp_server) - 1) ==
       0) {
     return;
   }
+  // SNTP holds a pointer to s_config.ntp_server and reads it from the lwIP
+  // task, so stop the client before the string changes underneath it.
+  const bool running = esp_sntp_enabled();
+  if (running) esp_sntp_stop();
   snprintf(s_config.ntp_server, sizeof(s_config.ntp_server), "%s", server);
 
   save_config_locked();
 
-  if (esp_sntp_enabled()) {
-    start_sntp_locked();
-  }
+  if (running) start_sntp_locked();
 }
 
 void ntp_get_server(char* out, size_t len) {
