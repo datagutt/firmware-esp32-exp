@@ -3,20 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <esp_log.h>
-
 namespace {
-
-bool is_allowed_key(const char* key, const char* const* allowed_keys,
-                    size_t allowed_len) {
-  if (!key || !allowed_keys) return false;
-  for (size_t i = 0; i < allowed_len; ++i) {
-    if (strcmp(key, allowed_keys[i]) == 0) {
-      return true;
-    }
-  }
-  return false;
-}
 
 void set_err(char* err, size_t err_len, const char* text) {
   if (!err || err_len == 0 || !text) return;
@@ -36,6 +23,17 @@ void set_err_range(char* err, size_t err_len, const char* fmt, const char* key,
 
 }  // namespace
 
+bool api_is_allowed_key(const char* key, const char* const* allowed_keys,
+                        size_t allowed_len) {
+  if (!key || !allowed_keys) return false;
+  for (size_t i = 0; i < allowed_len; ++i) {
+    if (strcmp(key, allowed_keys[i]) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool api_validate_no_unknown_keys(const cJSON* root,
                                   const char* const* allowed_keys,
                                   size_t allowed_len, char* err,
@@ -47,22 +45,12 @@ bool api_validate_no_unknown_keys(const cJSON* root,
 
   cJSON* item = nullptr;
   cJSON_ArrayForEach(item, root) {
-    if (!is_allowed_key(item->string, allowed_keys, allowed_len)) {
+    if (!api_is_allowed_key(item->string, allowed_keys, allowed_len)) {
       set_err_key(err, err_len, "unsupported field: %s", item->string);
       return false;
     }
   }
   return true;
-}
-
-void api_log_unknown_keys(const cJSON* root, const char* const* allowed_keys,
-                          size_t allowed_len, const char* log_tag) {
-  cJSON* item = nullptr;
-  cJSON_ArrayForEach(item, root) {
-    if (!is_allowed_key(item->string, allowed_keys, allowed_len)) {
-      ESP_LOGD(log_tag, "Ignoring unsupported field: %s", item->string);
-    }
-  }
 }
 
 bool api_validate_optional_int(const cJSON* root, const char* key, int min_val,

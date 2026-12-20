@@ -165,8 +165,13 @@ void process_text_message(const char* json_str) {
   }
   // The server adds keys (sound, volume, ...) ahead of firmware support.
   // Rejecting the message would also drop the keys we do handle.
-  api_log_unknown_keys(root, kAllowedKeys,
-                       sizeof(kAllowedKeys) / sizeof(kAllowedKeys[0]), TAG);
+  const cJSON* field = nullptr;
+  cJSON_ArrayForEach(field, root) {
+    if (!api_is_allowed_key(field->string, kAllowedKeys,
+                            sizeof(kAllowedKeys) / sizeof(kAllowedKeys[0]))) {
+      ESP_LOGD(TAG, "Ignoring unsupported field: %s", field->string);
+    }
+  }
 
   char validation_err[128] = {0};
 
