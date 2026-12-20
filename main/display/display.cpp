@@ -2,6 +2,7 @@
 
 #include <hub75.h>
 
+#include "board_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -413,32 +414,10 @@ int display_initialize(void) {
   mxconfig.pins.oe = 25;
   mxconfig.pins.clk = 22;
   ESP_LOGI(TAG, "Board preset: Pixoticker");
-#elif CONFIG_BOARD_MATRIXPORTAL_S3_WIDE
-  // Same wiring as the MatrixPortal S3, but the E address line is routed to
-  // GPIO 8 so the board can drive a 128x64 panel (1/32 scan).
-  mxconfig.pins.r1 = 42;
-  mxconfig.pins.r2 = 38;
-  mxconfig.pins.a = 45;
-  mxconfig.pins.b = 36;
-  mxconfig.pins.c = 48;
-  mxconfig.pins.d = 35;
-  mxconfig.pins.e = 8;
-  mxconfig.pins.lat = 47;
-  mxconfig.pins.oe = 14;
-  mxconfig.pins.clk = 2;
-  if (swap_colors) {
-    mxconfig.pins.g1 = 41;
-    mxconfig.pins.b1 = 40;
-    mxconfig.pins.g2 = 39;
-    mxconfig.pins.b2 = 37;
-  } else {
-    mxconfig.pins.g1 = 40;
-    mxconfig.pins.b1 = 41;
-    mxconfig.pins.g2 = 37;
-    mxconfig.pins.b2 = 39;
-  }
-  ESP_LOGI(TAG, "Board preset: MatrixPortal S3 Wide");
-#elif CONFIG_BOARD_MATRIXPORTAL_S3
+#elif CONFIG_BOARD_MATRIXPORTAL_S3 || CONFIG_BOARD_MATRIXPORTAL_S3_WIDE
+  // One board for every panel size: Adafruit's stock pin table. Address E is
+  // GPIO 21 either way; the board's Address-E jumper only picks which HUB75
+  // connector pin (8 or 16) it reaches, which is where a "pin 8" comes from.
   mxconfig.pins.r1 = 42;
   mxconfig.pins.r2 = 38;
   mxconfig.pins.a = 45;
@@ -460,7 +439,7 @@ int display_initialize(void) {
     mxconfig.pins.g2 = 37;
     mxconfig.pins.b2 = 39;
   }
-  ESP_LOGI(TAG, "Board preset: MatrixPortal S3");
+  ESP_LOGI(TAG, "Board preset: %s", BOARD_MODEL_NAME);
 #elif CONFIG_BOARD_WAVESHARE_S3
   // The board has 74HC245 level shifters that remap GPIO signals between the
   // ESP32 and HUB75 connector. Pins must match the ESP32 GPIO side, not the
