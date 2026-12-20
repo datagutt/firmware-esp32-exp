@@ -1,0 +1,23 @@
+main/network/api_validation.cpp
+  s_c6585ef79f649c::t_722bc171baa7f0 26-36,48
+main/network/api_validation.h
+  s_c6585ef79f649c::t_c4489e96fbe246 11-13
+main/network/handlers.cpp
+  s_c6585ef79f649c::t_9005d779d27f7d 168-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09e8f8cb8358d6bb246918affda7cec402ad4709",
+  "prompts": {},
+  "sessions": {
+    "s_c6585ef79f649c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_c6585ef79f649c",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
