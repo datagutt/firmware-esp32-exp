@@ -59,10 +59,16 @@ struct TextMsg {
 void consumer_task(void*);
 
 int32_t s_dwell_secs = DEFAULT_REFRESH_INTERVAL;
-uint8_t* s_webp = nullptr;
-size_t s_ws_accumulated_len = 0;
-bool s_oversize_detected = false;
 bool s_first_image_received = false;
+
+// Binary (WebP) message reassembly, touched only from the WS task. Like text,
+// a message is a binary frame plus continuation frames, each delivered in
+// buffer_size chunks with offsets relative to its own frame.
+uint8_t* s_webp = nullptr;
+size_t s_webp_cap = 0;         // allocated bytes
+size_t s_webp_len = 0;         // bytes received so far across all frames
+size_t s_webp_frame_base = 0;  // offset of the current frame in the message
+bool s_webp_active = false;    // false while no message is being assembled
 
 // Text message reassembly, touched only from the WS task. A message arrives as
 // one or more frames (text frame, then continuation frames), and the
@@ -537,6 +543,47 @@ void text_mailbox_post(char* buf, size_t len) {
   xTaskNotify(s_consumer_task, WORK_TEXT, eSetBits);
 }
 
+void webp_rx_reset() {
+  free(s_webp);
+  s_webp = nullptr;
+  s_webp_cap = 0;
+  s_webp_len = 0;
+  s_webp_frame_base = 0;
+  s_webp_active = false;
+}
+
+void webp_rx_show_oversize() {
+  if (gfx_display_asset("oversize") != 0) {
+    ESP_LOGE(TAG, "Failed to display oversize graphic");
+  }
+}
+
+// Makes room for a frame of `frame_len` bytes appended at s_webp_len.
+bool webp_rx_begin_frame(size_t frame_len) {
+  s_webp_frame_base = s_webp_len;
+  size_t needed = s_webp_frame_base + frame_len;
+  if (webp_frame_check_offsets(0, 0, (uint32_t)needed,
+                               (size_t)CONFIG_HTTP_BUFFER_SIZE_MAX) !=
+      WEBP_FRAME_OK) {
+    ESP_LOGE(TAG, "WebP size (%zu bytes) exceeds max (%d)", needed,
+             CONFIG_HTTP_BUFFER_SIZE_MAX);
+    webp_rx_show_oversize();
+    return false;
+  }
+  if (needed <= s_webp_cap) return true;
+
+  auto* grown = static_cast<uint8_t*>(psram_or_internal_malloc(needed));
+  if (!grown) {
+    ESP_LOGE(TAG, "Failed to allocate WebP buffer (%zu bytes)", needed);
+    return false;
+  }
+  if (s_webp_len > 0) memcpy(grown, s_webp, s_webp_len);
+  free(s_webp);
+  s_webp = grown;
+  s_webp_cap = needed;
+  return true;
+}
+
 }  // namespace
 
 void handlers_init() {
@@ -558,6 +605,7 @@ void handlers_deinit() {
   }
   s_text_replace_count = 0;
   text_rx_reset();
+  webp_rx_reset();
 }
 
 esp_err_t handlers_request_client_info() {
@@ -619,110 +667,82 @@ void handle_binary_message(esp_websocket_event_data_t* data) {
   // hours gate: drop incoming frames while the panel is intentionally dark.
   if (quiet_hours_is_active()) return;
 
-  if (data->op_code == 2 && data->payload_offset == 0) {
-    ESP_LOGI(TAG, "WS binary start: total=%d dwell=%" PRId32
+  if (data->payload_offset < 0 || data->data_len < 0 ||
+      data->payload_len < 0) {
+    return;
+  }
+  size_t offset = static_cast<size_t>(data->payload_offset);
+  size_t chunk = static_cast<size_t>(data->data_len);
+  size_t frame_len = static_cast<size_t>(data->payload_len);
+
+  // A binary frame starts a new message and discards any unfinished one; a
+  // continuation frame without a message in progress is dropped.
+  if (data->op_code == WS_TRANSPORT_OPCODES_BINARY && offset == 0) {
+    ESP_LOGI(TAG, "WS binary start: frame=%zu dwell=%" PRId32
                   " first_image=%d",
-             data->payload_len, s_dwell_secs, s_first_image_received);
-    if (s_webp) {
-      ESP_LOGW(TAG, "Discarding incomplete previous WebP buffer");
-      free(s_webp);
-      s_webp = nullptr;
+             frame_len, s_dwell_secs, s_first_image_received);
+    if (s_webp_active) {
+      ESP_LOGW(TAG, "Discarding incomplete previous WebP message");
     }
-    s_ws_accumulated_len = 0;
-    s_oversize_detected = false;
+    webp_rx_reset();
+    s_webp_active = true;
+  }
+  if (!s_webp_active) return;
 
-    if (webp_frame_check_offsets((uint32_t)data->payload_offset,
-                                 (uint32_t)data->data_len,
-                                 (uint32_t)data->payload_len,
-                                 (size_t)CONFIG_HTTP_BUFFER_SIZE_MAX) !=
-        WEBP_FRAME_OK) {
-      ESP_LOGE(TAG, "WebP size (%d bytes) exceeds max (%d)", data->payload_len,
-               CONFIG_HTTP_BUFFER_SIZE_MAX);
-      s_oversize_detected = true;
-      if (gfx_display_asset("oversize") != 0) {
-        ESP_LOGE(TAG, "Failed to display oversize graphic");
-      }
-      return;
-    }
-
-    if (data->payload_len > 0) {
-      s_webp = static_cast<uint8_t*>(
-          psram_or_internal_malloc(static_cast<size_t>(data->payload_len)));
-      if (!s_webp) {
-        ESP_LOGE(TAG, "Failed to allocate WebP buffer (%d bytes)",
-                 data->payload_len);
-        s_oversize_detected = true;
-        return;
-      }
-    }
+  if (offset == 0 && !webp_rx_begin_frame(frame_len)) {
+    webp_rx_reset();
+    return;
   }
 
-  if (s_oversize_detected) return;
-
-  if (data->op_code == 0 && !s_webp) return;
-
-  size_t end_offset = static_cast<size_t>(data->payload_offset) + data->data_len;
+  size_t msg_offset = s_webp_frame_base + offset;
   webp_frame_check_t frame_chk = webp_frame_check_offsets(
-      (uint32_t)data->payload_offset, (uint32_t)data->data_len,
-      (uint32_t)data->payload_len, (size_t)CONFIG_HTTP_BUFFER_SIZE_MAX);
+      (uint32_t)msg_offset, (uint32_t)chunk,
+      (uint32_t)(s_webp_frame_base + frame_len),
+      (size_t)CONFIG_HTTP_BUFFER_SIZE_MAX);
   if (frame_chk == WEBP_FRAME_OVERSIZE) {
-    ESP_LOGE(TAG, "WebP size (%zu bytes) exceeds max (%d)", end_offset,
+    ESP_LOGE(TAG, "WebP size (%zu bytes) exceeds max (%d)", msg_offset + chunk,
              CONFIG_HTTP_BUFFER_SIZE_MAX);
-    s_oversize_detected = true;
-    if (gfx_display_asset("oversize") != 0) {
-      ESP_LOGE(TAG, "Failed to display oversize graphic");
-    }
-    free(s_webp);
-    s_webp = nullptr;
-    s_ws_accumulated_len = 0;
+    webp_rx_show_oversize();
+    webp_rx_reset();
     return;
   }
-  if (frame_chk == WEBP_FRAME_INVALID_OFFSET) {
-    ESP_LOGE(TAG,
-             "Invalid WebSocket payload offsets (%zu > total %d); dropping",
-             end_offset, data->payload_len);
-    free(s_webp);
-    s_webp = nullptr;
-    s_ws_accumulated_len = 0;
-    s_oversize_detected = true;
+  if (frame_chk == WEBP_FRAME_INVALID_OFFSET ||
+      msg_offset + chunk > s_webp_cap) {
+    ESP_LOGE(TAG, "Invalid WebP chunk offsets (%zu+%zu of %zu), dropping",
+             offset, chunk, frame_len);
+    webp_rx_reset();
     return;
   }
 
-  if (data->data_len > 0 && s_webp) {
-    memcpy(s_webp + data->payload_offset, data->data_ptr, data->data_len);
+  if (chunk > 0) memcpy(s_webp + msg_offset, data->data_ptr, chunk);
+  if (msg_offset + chunk > s_webp_len) s_webp_len = msg_offset + chunk;
+
+  bool frame_done = offset + chunk >= frame_len;
+  if (!data->fin || !frame_done) return;
+
+  if (s_webp_len == 0) {
+    webp_rx_reset();
+    return;
   }
-  if (end_offset > s_ws_accumulated_len) {
-    s_ws_accumulated_len = end_offset;
+  ESP_LOGD(TAG, "WebP download complete (%zu bytes)", s_webp_len);
+
+  int32_t dwell_gfx =
+      effective_dwell_for_brightness(display_get_brightness(), s_dwell_secs);
+  int counter = gfx_update(s_webp, s_webp_len, dwell_gfx);
+  if (counter < 0) {
+    ESP_LOGE(TAG, "Failed to queue downloaded WebP");
+    webp_rx_reset();
+    return;
+  }
+  ESP_LOGI(TAG, "Queued WS image counter=%d size=%zu dwell=%" PRId32, counter,
+           s_webp_len, dwell_gfx);
+  if (!s_first_image_received) {
+    ESP_LOGI(TAG,
+             "First WebSocket image received - interrupting boot animation");
+    s_first_image_received = true;
   }
 
-  bool frame_complete = (data->payload_len > 0)
-                            ? (s_ws_accumulated_len >=
-                               static_cast<size_t>(data->payload_len))
-                            : (data->payload_offset + data->data_len >=
-                               data->payload_len);
-
-  if (data->fin && frame_complete) {
-    ESP_LOGD(TAG, "WebP download complete (%zu bytes)", s_ws_accumulated_len);
-
-    int32_t dwell_gfx =
-        effective_dwell_for_brightness(display_get_brightness(), s_dwell_secs);
-    int counter = gfx_update(s_webp, s_ws_accumulated_len, dwell_gfx);
-    if (counter < 0) {
-      ESP_LOGE(TAG, "Failed to queue downloaded WebP");
-      free(s_webp);
-    } else {
-      ESP_LOGI(TAG, "Queued WS image counter=%d size=%zu dwell=%" PRId32,
-               counter, s_ws_accumulated_len, dwell_gfx);
-    }
-
-    if (counter >= 0 && !s_first_image_received) {
-      ESP_LOGI(TAG,
-               "First WebSocket image received - interrupting boot animation");
-      s_first_image_received = true;
-    }
-
-    // Ownership transferred to gfx
-    s_webp = nullptr;
-    s_ws_accumulated_len = 0;
-  }
+  // Ownership transferred to gfx
+  s_webp = nullptr;
+  webp_rx_reset();
 }
