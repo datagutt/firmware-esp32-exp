@@ -1,19 +1,19 @@
 dependencies:
   idf:
     version: ">=6.1"
-  # datagutt fork of espressif 1.8.0 plus upstream master fixes: senders defer
-  # transport aborts to the websocket task (cross-task TLS teardown
-  # use-after-free), and destroy is refused from the websocket task.
+  # datagutt fork of espressif 1.9.0: senders defer transport aborts to the
+  # websocket task (cross-task TLS teardown use-after-free), and destroy is
+  # refused from the websocket task.
   esp_websocket_client:
     git: https://github.com/datagutt/esp_websocket_client.git
-    version: v1.8.1
+    version: v1.9.1
   esp-hub75:
     git: https://github.com/datagutt/esp-hub75.git
     # Pinned commit for reproducible builds; bump when the fork advances.
-    # 4e31ce3: ESP32-S3 framebuffers in PSRAM, streamed to the panel through
-    # small internal bounce buffers refilled from an IRAM ISR, on top of
-    # 0868f29 (ESP32 I2S clock derived from the real 160 MHz source).
-    version: 4e31ce35a737146260daf8955ccd1a59cd29d268
+    # a825a38: upstream main (GDMA frame writer, runtime bit depth, pin color
+    # order) plus the fork's ESP32-S3 PSRAM framebuffers streamed to the panel
+    # through small internal bounce buffers refilled from an IRAM ISR.
+    version: a825a38ade45e33f107462a1c7450b3aea7e81b0
     path: components/hub75
   espressif/cjson: "^1.7.19"
   espressif/mdns: "^1.13.1"

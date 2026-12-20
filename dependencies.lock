@@ -1,6 +1,6 @@
 dependencies:
   esp-hub75:
-    component_hash: c3a02ebc5f4899ed63444fe15fa62e8b7991956676eba344c623e5769fdc988b
+    component_hash: a287d56d75195d1f17f6a860b71992ced196f2d81974e4e7e07a93f321e38f5c
     dependencies:
     - name: idf
       version: '>=4.4.0'
@@ -14,9 +14,9 @@ dependencies:
     - esp32s3
     - esp32c6
     - esp32p4
-    version: 4e31ce35a737146260daf8955ccd1a59cd29d268
+    version: a825a38ade45e33f107462a1c7450b3aea7e81b0
   esp_websocket_client:
-    component_hash: d0dd36f156cb69c846b455237bcab20ef8410564de37fd03f4c7ca411ee8a894
+    component_hash: b1a5004aae7250d59e5e8ef9158839b558d7b440bd293f005c365196dfa23fdf
     dependencies:
     - name: idf
       version: '>=5.0'
@@ -24,7 +24,7 @@ dependencies:
       git: https://github.com/datagutt/esp_websocket_client.git
       path: .
       type: git
-    version: 781368db61dded949a92b54bd87451dd497fa775
+    version: a6475c87b59d84df5e8968a0849379fc7b5269c3
   espressif/cjson:
     component_hash: e788323270d90738662d66fffa910bfe1fba019bba087f01557e70c40485b469
     dependencies:
@@ -60,13 +60,13 @@ dependencies:
       type: service
     version: 1.22.3
   libwebp:
-    component_hash: 5b3a312ef4ac269a2e9fa45c911b9cb72cdaecb2eca622684a0e783629dfe2ff
+    component_hash: e4c56cc146844deee379c879055c2531ab1d308cac8210847223b7c0085742d1
     dependencies: []
     source:
       git: https://github.com/datagutt/libwebp.git
       path: .
       type: git
-    version: abe43c16a565172f2f3ad9d1582aeffc19a4cdbe
+    version: 8645ac25e35fd913496604ec5f78a3387999bd69
 direct_dependencies:
 - esp-hub75
 - esp_websocket_client
@@ -75,6 +75,6 @@ direct_dependencies:
 - idf
 - joltwallet/littlefs
 - libwebp
-manifest_hash: 066fedb201e52053fea2ef3af4beafc38aeb5dc318ab0420b3ef26fa6a7c7b2a
+manifest_hash: b6539305d228bb2aca36f9c68da3f1cc75b789bdeaa71e65020b0e672e672063
 target: esp32
 version: 3.0.0
