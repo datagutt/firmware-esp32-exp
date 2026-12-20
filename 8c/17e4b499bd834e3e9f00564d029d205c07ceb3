@@ -1,0 +1,19 @@
+CMakeLists.txt
+  s_6dd1129701fd29::t_eab846173e3e80 3-19,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8c17e4b499bd834e3e9f00564d029d205c07ceb3",
+  "prompts": {},
+  "sessions": {
+    "s_6dd1129701fd29": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_6dd1129701fd29",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
