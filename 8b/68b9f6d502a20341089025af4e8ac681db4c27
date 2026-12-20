@@ -1,0 +1,29 @@
+main/display/display.cpp
+  s_5c7ebdf5cb426f::t_df5ca70c72a6cd 162-180,556,776-779
+main/display/display.h
+  s_5c7ebdf5cb426f::t_51b70e2b0c68ef 50
+main/network/handlers.cpp
+  s_5c7ebdf5cb426f::t_c93ada8495fea4 5,149,152-155,159-164,341-370
+main/network/api_validation.cpp
+  s_5c7ebdf5cb426f::t_a6240f9317b14c 6-7,58-67
+main/network/api_validation.h
+  s_5c7ebdf5cb426f::t_bbd10d7d996357 16-21
+main/network/messages.cpp
+  s_5c7ebdf5cb426f::t_cecac274191ff2 10,65-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8b68b9f6d502a20341089025af4e8ac681db4c27",
+  "prompts": {},
+  "sessions": {
+    "s_5c7ebdf5cb426f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23cf5336-d57e-4618-84e8-02e2133ba580",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
