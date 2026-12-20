@@ -1,0 +1,21 @@
+Makefile
+  s_ed320c7d6215de::t_55c8f9782b4e01 3,24,88-90
+main/display/display.cpp
+  s_ed320c7d6215de::t_15e76fd59dc168 5,417-420,442
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4cb34d1bb41bd0f656cd9fe94bb48d5184243065",
+  "prompts": {},
+  "sessions": {
+    "s_ed320c7d6215de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_ed320c7d6215de",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
