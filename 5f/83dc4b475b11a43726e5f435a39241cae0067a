@@ -1,0 +1,23 @@
+components/webp_decoder/idf_component.yml
+  s_c72ca98ab3a471::t_ffbd9aaf8369f8 5-7
+dependencies.lock
+  s_c72ca98ab3a471::t_b521813f4ffa23 3,17,19,27,63,69,78
+main/idf_component.yml
+  s_c72ca98ab3a471::t_8009a864282a69 4-6,9,13-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f83dc4b475b11a43726e5f435a39241cae0067a",
+  "prompts": {},
+  "sessions": {
+    "s_c72ca98ab3a471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_c72ca98ab3a471",
+        "model": "unknown"
+      },
+      "human_author": "Thomas Lekanger <mail@datagutt.no>"
+    }
+  }
+}
